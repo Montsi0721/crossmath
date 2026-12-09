@@ -11,7 +11,8 @@ interface Props {
   tint?: string;
 }
 
-export function IconButton({ icon, label, onPress, size = 46, tint = colors.gold }: Props) {
+/** Quiet round button: no fill at rest, a soft wash when pressed. */
+export function IconButton({ icon, label, onPress, size = 42, tint = colors.ivorySoft }: Props) {
   return (
     <Pressable
       onPress={onPress}
@@ -24,18 +25,12 @@ export function IconButton({ icon, label, onPress, size = 46, tint = colors.gold
         pressed && styles.pressed,
       ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.46)} color={tint} />
+      <Icon name={icon} size={Math.round(size * 0.5)} color={tint} strokeWidth={1.8} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  btn: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.edge,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: { backgroundColor: colors.surfaceRaised, transform: [{ scale: 0.95 }] },
+  btn: { alignItems: 'center', justifyContent: 'center' },
+  pressed: { backgroundColor: colors.champagneWash, transform: [{ scale: 0.94 }] },
 });

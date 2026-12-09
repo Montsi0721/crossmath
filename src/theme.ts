@@ -1,37 +1,38 @@
 import { Platform } from 'react-native';
 
 /**
- * Black, gold and crimson. Gold is the puzzle (the numbers you're given),
- * ivory is you (the tiles you place), and crimson is reserved for the one
- * action that matters (Submit) and for mistakes.
+ * Deep charcoal, warm ivory, muted champagne.
+ * Champagne is reserved for what the player touches: the tiles they place, operators,
+ * the selection, and the one primary action. Everything else stays in quiet greys.
  */
 export const colors = {
-  bg: '#08080A',
-  surface: '#101014',
-  surfaceRaised: '#17171C',
-  edge: '#25252C',
-  edgeSoft: '#1B1B21',
-  well: '#050506',
+  bg: '#1B1C1F',
+  surface: '#232428',
+  surfaceRaised: '#2C2E33',
+  edge: '#35373D',
+  edgeSoft: '#2B2D32',
+  well: '#151618',
 
-  goldTop: '#F0D68C',
-  gold: '#D8AE55',
-  goldBottom: '#9A7425',
-  goldEdge: '#6E5218',
+  // Given tiles: flat raised charcoal.
+  tile: '#30323A',
+  tileEdge: '#40424B',
+  tileBottom: '#111214',
 
-  ivoryTop: '#FBF8F0',
-  ivory: '#EDE6D6',
-  ivoryBottom: '#B7AE98',
+  champagne: '#CDB88A',
+  champagneTop: '#E0D0AB',
+  champagneBottom: '#9C8858',
+  champagneDim: 'rgba(205,184,138,0.42)',
+  champagneWash: 'rgba(205,184,138,0.12)',
 
-  crimsonTop: '#E23A4E',
-  crimson: '#B3202F',
-  crimsonBottom: '#6E111C',
+  ivory: '#F2ECDD',
+  ivorySoft: '#A9A497',
+  ivoryFaint: '#64625D',
+  onChampagne: '#201C12',
 
-  ink: '#F3EEE3',
-  inkSoft: '#8E8C96',
-  inkFaint: '#4A4A53',
-  onGold: '#17120A',
+  // Only for mistakes.
+  rose: '#C9645E',
 
-  scrim: 'rgba(3,3,5,0.82)',
+  scrim: 'rgba(12,12,14,0.82)',
 };
 
 export const fonts = {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Board, Flash } from '../components/Board';
 import { Icon } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
@@ -29,6 +29,7 @@ function formatTime(total: number): string {
 }
 
 export default function GameScreen() {
+  const insets = useSafeAreaInsets();
   const [ready, setReady] = useState(false);
   const [level, setLevel] = useState(1);
   const [cleared, setCleared] = useState(0);
@@ -37,6 +38,8 @@ export default function GameScreen() {
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const [selectedCell, setSelectedCell] = useState<Pos | null>(null);
   const [flash, setFlash] = useState<Flash | null>(null);
+  const [celebrate, setCelebrate] = useState(0);
+  const [resultReady, setResultReady] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [paused, setPaused] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -44,6 +47,7 @@ export default function GameScreen() {
   const [showSettings, setShowSettings] = useState(false);
   const flashCounter = useRef(0);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const boardShake = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Promise.all([loadProgress(), loadSettings()]).then(([p, s]) => {
@@ -72,6 +76,8 @@ export default function GameScreen() {
     setSelectedTile(null);
     setSelectedCell(null);
     setFlash(null);
+    setCelebrate(0);
+    setResultReady(false);
     setSeconds(0);
     setPaused(false);
     setNotice(null);
@@ -89,12 +95,19 @@ export default function GameScreen() {
     return () => clearInterval(id);
   }, [status, paused]);
 
-  // Save progress when a level is won.
+  // A finished level: let the board ripple (win) or shake (loss) before the result card appears.
   useEffect(() => {
     if (status === 'won') {
       const nextCleared = Math.max(cleared, level);
       setCleared(nextCleared);
       saveProgress({ level: level + 1, cleared: nextCleared });
+      setCelebrate((k) => k + 1);
+      const id = setTimeout(() => setResultReady(true), 950);
+      return () => clearTimeout(id);
+    }
+    if (status === 'lost') {
+      const id = setTimeout(() => setResultReady(true), 700);
+      return () => clearTimeout(id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status]);
@@ -131,6 +144,16 @@ export default function GameScreen() {
     [paused, selectedCell, place],
   );
 
+  const shakeBoard = () => {
+    boardShake.setValue(0);
+    Animated.sequence([
+      Animated.timing(boardShake, { toValue: 1, duration: 60, useNativeDriver: true }),
+      Animated.timing(boardShake, { toValue: -1, duration: 110, useNativeDriver: true }),
+      Animated.timing(boardShake, { toValue: 1, duration: 110, useNativeDriver: true }),
+      Animated.timing(boardShake, { toValue: 0, duration: 60, useNativeDriver: true }),
+    ]).start();
+  };
+
   const onSubmit = () => {
     if (!game || paused) return;
     const out = submit(game);
@@ -146,6 +169,7 @@ export default function GameScreen() {
     if (out.result === 'wrong') {
       flashCounter.current += 1;
       setFlash({ cells: new Set(out.wrongCells.map((p) => `${p.r},${p.c}`)), key: flashCounter.current });
+      shakeBoard();
       buzz(120);
       const left = out.state.maxMistakes - out.state.mistakes;
       if (out.state.status === 'playing') say(`Not quite. ${left} ${left === 1 ? 'try' : 'tries'} left`);
@@ -197,20 +221,19 @@ export default function GameScreen() {
   const full = emptyBlanks(game).length === 0;
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.topBar}>
-        <IconButton icon="back" label="Choose level" onPress={() => setShowLevels(true)} size={44} />
-        <IconButton icon="restart" label="Restart level" onPress={() => startLevel(level)} size={44} />
-        <View style={styles.pill} accessibilityRole="header">
-          <Text style={styles.pillText}>Level {level}</Text>
-          <Text style={styles.pillSub}>{difficultyOf(level)}</Text>
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <View style={styles.header}>
+        <IconButton icon="grid" label="Choose level" onPress={() => setShowLevels(true)} />
+        <View style={styles.title} accessibilityRole="header">
+          <Text style={styles.titleText}>Level {level}</Text>
+          <Text style={styles.titleSub}>{difficultyOf(level)}</Text>
         </View>
-        <IconButton icon="hint" label="Hint" onPress={onHint} size={44} />
-        <IconButton icon="sliders" label="Settings" onPress={() => setShowSettings(true)} size={44} />
+        <IconButton icon="hint" label="Hint" onPress={onHint} />
+        <IconButton icon="sliders" label="Settings" onPress={() => setShowSettings(true)} />
       </View>
 
       <View style={styles.stats}>
-        <View style={styles.statLeft} accessibilityLabel={`${game.mistakes} of ${game.maxMistakes} mistakes`}>
+        <View style={styles.statGroup} accessibilityLabel={`${game.mistakes} of ${game.maxMistakes} mistakes`}>
           <Text style={styles.statLabel}>Mistakes</Text>
           <View style={styles.pips}>
             {Array.from({ length: game.maxMistakes }, (_, i) => (
@@ -219,43 +242,64 @@ export default function GameScreen() {
           </View>
         </View>
         <Pressable
-          style={styles.timer}
+          style={styles.statGroup}
           onPress={() => game.status === 'playing' && setPaused((p) => !p)}
           accessibilityRole="button"
           accessibilityLabel={paused ? 'Resume timer' : 'Pause timer'}
+          hitSlop={8}
         >
-          <Icon name="clock" size={18} color={colors.gold} />
           <Text style={styles.timerText}>{formatTime(seconds)}</Text>
-          <Icon name={paused ? 'play' : 'pause'} size={14} color={colors.inkSoft} />
+          <Icon name={paused ? 'play' : 'pause'} size={13} color={colors.ivorySoft} strokeWidth={2} />
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} bounces={false} showsVerticalScrollIndicator={false}>
-        <View>
-          <Board game={game} selectedCell={selectedCell} flash={flash} onCellPress={onCellPress} />
+      <ScrollView
+        style={styles.puzzleArea}
+        contentContainerStyle={styles.puzzleContent}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View
+          style={{ transform: [{ translateX: Animated.multiply(boardShake, 6) }] }}
+        >
+          <Board
+            game={game}
+            selectedCell={selectedCell}
+            flash={flash}
+            celebrateKey={celebrate}
+            onCellPress={onCellPress}
+          />
           {paused && (
             <Pressable style={styles.pauseCover} onPress={() => setPaused(false)} accessibilityLabel="Resume">
-              <Icon name="play" size={34} color={colors.gold} />
+              <Icon name="play" size={30} color={colors.champagne} />
               <Text style={styles.pauseText}>Paused</Text>
             </Pressable>
           )}
-        </View>
-
-        <Text style={[styles.notice, notice && { color: colors.ink }]} accessibilityLiveRegion="polite">
-          {notice ?? 'Tap a tile, then a square. Tap a placed tile to take it back.'}
+        </Animated.View>
+        <Text style={[styles.notice, notice && { color: colors.ivory }]} accessibilityLiveRegion="polite">
+          {notice ?? ' '}
         </Text>
-
-        <Tray game={game} selectedId={selectedTile} onPress={onTilePress} />
       </ScrollView>
 
-      <View style={styles.bottomBar}>
-        <IconButton icon="trash" label="Clear board" onPress={onClear} size={58} tint={colors.inkSoft} />
-        <View style={[styles.submitWrap, !full && styles.submitIdle]}>
-          <PrimaryButton label="Submit" icon="check" tone="crimson" onPress={onSubmit} />
+      <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
+        <Tray game={game} selectedId={selectedTile} onPress={onTilePress} />
+        <View style={styles.actions}>
+          <Pressable
+            onPress={onClear}
+            accessibilityRole="button"
+            accessibilityLabel="Clear board"
+            style={({ pressed }) => [styles.clear, pressed && { backgroundColor: colors.champagneWash }]}
+          >
+            <Icon name="trash" size={19} color={colors.ivorySoft} strokeWidth={1.8} />
+            <Text style={styles.clearText}>Clear</Text>
+          </Pressable>
+          <View style={styles.submit}>
+            <PrimaryButton label="Submit" icon="check" quiet={!full} onPress={onSubmit} />
+          </View>
         </View>
       </View>
 
-      {game.status !== 'playing' && (
+      {game.status !== 'playing' && resultReady && (
         <ResultOverlay
           kind={game.status}
           level={level}
@@ -283,6 +327,10 @@ export default function GameScreen() {
         visible={showSettings}
         vibration={vibration}
         onVibration={updateVibration}
+        onRestart={() => {
+          setShowSettings(false);
+          startLevel(level);
+        }}
         onReset={resetProgress}
         onClose={() => setShowSettings(false)}
       />
@@ -292,58 +340,47 @@ export default function GameScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  loading: { margin: 32, fontSize: 18, color: colors.inkSoft },
+  loading: { margin: 32, fontSize: 18, color: colors.ivorySoft },
 
-  topBar: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingTop: 8,
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingTop: 6,
   },
-  pill: {
-    flex: 1,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.edge,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pillText: { fontSize: 18, color: colors.ink, fontFamily: fonts.display, lineHeight: 20 },
-  pillSub: { fontSize: 10, color: colors.gold, fontWeight: '600', marginTop: 1 },
+  title: { flex: 1, marginLeft: 6 },
+  titleText: { fontSize: 22, color: colors.ivory, fontFamily: fonts.display, lineHeight: 26 },
+  titleSub: { fontSize: 12, color: colors.champagne, fontWeight: '600', marginTop: 1 },
 
   stats: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: 14,
-    marginTop: 12,
-    marginBottom: 14,
-    paddingHorizontal: 16,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.edge,
+    marginHorizontal: 18,
+    marginTop: 8,
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.edgeSoft,
   },
-  statLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  statLabel: { fontSize: 14, color: colors.inkSoft },
+  statGroup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  statLabel: { fontSize: 13, color: colors.ivorySoft },
   pips: { flexDirection: 'row', gap: 6 },
-  pip: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.well, borderWidth: 1, borderColor: colors.edge },
-  pipUsed: { backgroundColor: colors.crimsonTop, borderColor: colors.crimsonTop },
-  timer: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
-  timerText: { fontSize: 15, color: colors.ink, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  pip: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: colors.ivoryFaint },
+  pipUsed: { backgroundColor: colors.rose, borderColor: colors.rose },
+  timerText: { fontSize: 14, color: colors.ivory, fontWeight: '600', fontVariant: ['tabular-nums'] },
 
-  content: { paddingBottom: 16 },
+  puzzleArea: { flex: 1 },
+  puzzleContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 14 },
   pauseCover: {
     position: 'absolute',
     top: 0,
-    left: 14,
-    right: 14,
+    left: 0,
+    right: 0,
     bottom: 0,
-    borderRadius: 24,
+    alignSelf: 'center',
+    borderRadius: 26,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.edge,
@@ -351,28 +388,36 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
   },
-  pauseText: { fontSize: 22, color: colors.ink, fontFamily: fonts.display },
+  pauseText: { fontSize: 20, color: colors.ivory, fontFamily: fonts.display },
   notice: {
     textAlign: 'center',
-    color: colors.inkSoft,
+    color: colors.ivorySoft,
     fontSize: 13,
     marginTop: 14,
-    marginBottom: 12,
     paddingHorizontal: 24,
     minHeight: 18,
   },
 
-  bottomBar: {
+  dock: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: colors.edge,
+    paddingTop: 18,
+    paddingHorizontal: 16,
+    gap: 16,
+  },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  clear: {
+    height: 54,
+    paddingHorizontal: 18,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 10,
-    borderTopWidth: 1,
-    borderTopColor: colors.edgeSoft,
-    backgroundColor: colors.bg,
+    gap: 8,
   },
-  submitWrap: { flex: 1 },
-  submitIdle: { opacity: 0.72 },
+  clearText: { fontSize: 16, color: colors.ivorySoft, fontWeight: '600' },
+  submit: { flex: 1 },
 });

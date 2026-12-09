@@ -1,6 +1,5 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import React, { memo, useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text } from 'react-native';
+import React, { memo, useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme';
 
 export type CellVisual =
@@ -12,90 +11,102 @@ export type CellVisual =
 interface Props {
   size: number;
   visual: CellVisual;
-  /** Changes each time this cell is flagged wrong, to trigger the shake. */
+  /** Changes each time this cell is flagged wrong. */
   flashKey: number;
+  /** Changes when the board is solved; the tile gives a small staggered pulse. */
+  celebrateKey: number;
+  celebrateDelay: number;
   onPress?: () => void;
 }
 
-const GOLD = [colors.goldTop, colors.gold, colors.goldBottom] as const;
-const IVORY = [colors.ivoryTop, colors.ivory, colors.ivoryBottom] as const;
+const DISPLAY: Record<string, string> = { '-': '−' };
 
-function CellImpl({ size, visual, flashKey, onPress }: Props) {
+function CellImpl({ size, visual, flashKey, celebrateKey, celebrateDelay, onPress }: Props) {
   const shake = useRef(new Animated.Value(0)).current;
   const wrong = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
+  const bump = useRef(new Animated.Value(0)).current;
+  const exit = useRef(new Animated.Value(0)).current;
   const prevText = useRef<string | null>(null);
+  const [leaving, setLeaving] = useState<string | null>(null);
 
   const text = visual.kind === 'blank' ? visual.text : null;
+
+  // Placing: the tile settles in. Removing: it fades and shrinks away.
   useEffect(() => {
-    if (visual.kind === 'blank' && text !== null && prevText.current === null) {
-      pop.setValue(0.7);
-      Animated.spring(pop, { toValue: 1, friction: 6, tension: 220, useNativeDriver: true }).start();
+    if (visual.kind === 'blank') {
+      if (text !== null && prevText.current !== text) {
+        pop.setValue(0.82);
+        Animated.spring(pop, { toValue: 1, friction: 6, tension: 240, useNativeDriver: true }).start();
+      }
+      if (text === null && prevText.current !== null) {
+        setLeaving(prevText.current);
+        exit.setValue(1);
+        Animated.timing(exit, { toValue: 0, duration: 170, useNativeDriver: true }).start(() => setLeaving(null));
+      }
     }
     prevText.current = text;
-  }, [text, visual.kind, pop]);
+  }, [text, visual.kind, pop, exit]);
 
+  // Submitting a wrong board.
   useEffect(() => {
     if (flashKey === 0) return;
     shake.setValue(0);
     wrong.setValue(1);
     Animated.parallel([
       Animated.sequence([
-        Animated.timing(shake, { toValue: 1, duration: 50, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: -1, duration: 90, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: 1, duration: 90, useNativeDriver: true }),
-        Animated.timing(shake, { toValue: 0, duration: 50, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: 1, duration: 55, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: -1, duration: 100, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: 1, duration: 100, useNativeDriver: true }),
+        Animated.timing(shake, { toValue: 0, duration: 55, useNativeDriver: true }),
       ]),
-      Animated.timing(wrong, { toValue: 0, duration: 900, useNativeDriver: true }),
+      Animated.timing(wrong, { toValue: 0, duration: 1000, useNativeDriver: true }),
     ]).start();
   }, [flashKey, shake, wrong]);
 
-  const box = { width: size, height: size, margin: 1.5 };
-  if (visual.kind === 'empty') return <Animated.View style={box} />;
+  // Solved: a soft ripple across the board.
+  useEffect(() => {
+    if (celebrateKey === 0) return;
+    bump.setValue(0);
+    Animated.sequence([
+      Animated.delay(celebrateDelay),
+      Animated.timing(bump, { toValue: 1, duration: 170, useNativeDriver: true }),
+      Animated.timing(bump, { toValue: 0, duration: 260, useNativeDriver: true }),
+    ]).start();
+  }, [celebrateKey, celebrateDelay, bump]);
+
+  const box = { width: size, height: size, margin: 1 };
+  if (visual.kind === 'empty') return <View style={box} />;
 
   if (visual.kind === 'op') {
-    const isEquals = visual.text === '=';
     return (
-      <Animated.View style={[box, styles.center]}>
-        <Text
-          style={[
-            styles.glyph,
-            { fontSize: Math.round(size * (isEquals ? 0.5 : 0.58)), color: isEquals ? colors.inkFaint : colors.gold },
-          ]}
-          allowFontScaling={false}
-        >
-          {visual.text}
+      <View style={[box, styles.center]}>
+        <Text style={[styles.glyph, { fontSize: Math.round(size * 0.52) }]} allowFontScaling={false}>
+          {DISPLAY[visual.text] ?? visual.text}
         </Text>
-      </Animated.View>
+      </View>
     );
   }
 
-  const fontSize = Math.round(size * 0.46);
-  const radius = Math.round(size * 0.18);
-  const label = visual.kind === 'given' ? visual.text : visual.text ?? '';
-  const filled = visual.kind === 'given' || visual.text !== null;
-  const gradient = visual.kind === 'given' ? GOLD : IVORY;
+  const fontSize = Math.round(size * 0.44);
+  const radius = Math.round(size * 0.22);
+  const isGiven = visual.kind === 'given';
+  const filled = isGiven || visual.text !== null;
   const selected = visual.kind === 'blank' && visual.selected;
   const locked = visual.kind === 'blank' && visual.locked;
+  const label = isGiven ? visual.text : visual.text ?? '';
+
+  const scale = Animated.add(pop, bump.interpolate({ inputRange: [0, 1], outputRange: [0, 0.12] }));
 
   return (
     <Animated.View
       style={[
         box,
-        { borderRadius: radius, transform: [{ translateX: Animated.multiply(shake, size * 0.08) }, { scale: pop }] },
-        filled ? styles.raised : styles.well,
+        { borderRadius: radius, transform: [{ translateX: Animated.multiply(shake, size * 0.08) }, { scale }] },
+        isGiven ? styles.given : filled ? styles.placed : styles.slot,
         selected && styles.selected,
-        locked && styles.locked,
       ]}
     >
-      {filled && (
-        <LinearGradient
-          colors={gradient}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
-        />
-      )}
       <Pressable
         disabled={!onPress}
         onPress={onPress}
@@ -103,13 +114,40 @@ function CellImpl({ size, visual, flashKey, onPress }: Props) {
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={visual.kind === 'blank' ? (visual.text ? `Cell ${visual.text}` : 'Empty cell') : label}
       >
-        <Text style={[styles.number, { fontSize }]} allowFontScaling={false}>
+        <Text
+          style={[styles.number, { fontSize }, !isGiven && { color: colors.onChampagne }]}
+          allowFontScaling={false}
+        >
           {label}
         </Text>
       </Pressable>
+
+      {locked && <View style={[styles.lockDot, { top: size * 0.12, right: size * 0.12 }]} />}
+
+      {leaving !== null && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            styles.placed,
+            styles.ghost,
+            {
+              margin: 0,
+              borderRadius: radius,
+              opacity: exit,
+              transform: [{ scale: exit.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
+            },
+          ]}
+        >
+          <Text style={[styles.number, { fontSize, color: colors.onChampagne }]} allowFontScaling={false}>
+            {leaving}
+          </Text>
+        </Animated.View>
+      )}
+
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: colors.crimson, opacity: wrong }]}
+        style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: colors.rose, opacity: wrong }]}
       />
     </Animated.View>
   );
@@ -120,27 +158,49 @@ export const Cell = memo(CellImpl);
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  glyph: { fontWeight: '600' },
-  number: { fontWeight: '800', color: colors.onGold, fontVariant: ['tabular-nums'] },
-  raised: {
-    overflow: 'hidden',
+  glyph: { fontWeight: '500', color: colors.champagne },
+  number: { fontWeight: '700', color: colors.ivory, fontVariant: ['tabular-nums'] },
+  ghost: { alignItems: 'center', justifyContent: 'center' },
+
+  // Given: flat charcoal tile with a faint lip and a hairline of depth underneath.
+  given: {
+    backgroundColor: colors.tile,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    borderBottomColor: 'rgba(0,0,0,0.35)',
+    borderColor: colors.tileEdge,
+    borderBottomColor: colors.tileBottom,
     borderBottomWidth: 2,
   },
-  well: {
-    backgroundColor: colors.well,
+  // Placed: flat champagne tile.
+  placed: {
+    backgroundColor: colors.champagne,
     borderWidth: 1,
-    borderColor: colors.edge,
+    borderColor: colors.champagneTop,
+    borderBottomColor: colors.champagneBottom,
+    borderBottomWidth: 2,
+  },
+  // Empty: sunk into the board, dashed champagne outline.
+  slot: {
+    backgroundColor: colors.well,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.champagneDim,
   },
   selected: {
-    borderColor: colors.gold,
+    borderStyle: 'solid',
     borderWidth: 2,
-    shadowColor: colors.gold,
-    shadowOpacity: 0.9,
-    shadowRadius: 10,
+    borderColor: colors.champagne,
+    backgroundColor: colors.champagneWash,
+    shadowColor: colors.champagne,
+    shadowOpacity: 0.55,
+    shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
   },
-  locked: { borderColor: colors.gold, borderWidth: 2 },
+  lockDot: {
+    position: 'absolute',
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: colors.onChampagne,
+    opacity: 0.55,
+  },
 });

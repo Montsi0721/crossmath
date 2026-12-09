@@ -14,18 +14,20 @@ interface Props {
   game: GameState;
   selectedCell: Pos | null;
   flash: Flash | null;
+  /** Bumps when the board is solved; 0 means no celebration. */
+  celebrateKey: number;
   onCellPress: (r: number, c: number) => void;
 }
 
 const MAX_CELL = 52;
 const SCREEN_MARGIN = 10;
-const PANEL_PADDING = 10;
+const PANEL_PADDING = 8;
 
-export function Board({ game, selectedCell, flash, onCellPress }: Props) {
+export function Board({ game, selectedCell, flash, celebrateKey, onCellPress }: Props) {
   const { width } = useWindowDimensions();
   const { puzzle, values, locked } = game;
   const usable = width - SCREEN_MARGIN * 2 - PANEL_PADDING * 2 - 2;
-  const size = Math.min(MAX_CELL, Math.floor(usable / puzzle.cols) - 3);
+  const size = Math.min(MAX_CELL, Math.floor(usable / puzzle.cols) - 2);
 
   return (
     <View style={styles.panel}>
@@ -50,7 +52,17 @@ export function Board({ game, selectedCell, flash, onCellPress }: Props) {
               }
             }
             const flashKey = flash && flash.cells.has(`${r},${c}`) ? flash.key : 0;
-            return <Cell key={c} size={size} visual={visual} flashKey={flashKey} onPress={press} />;
+            return (
+              <Cell
+                key={c}
+                size={size}
+                visual={visual}
+                flashKey={flashKey}
+                celebrateKey={celebrateKey}
+                celebrateDelay={(r + c) * 38}
+                onPress={press}
+              />
+            );
           })}
         </View>
       ))}
@@ -62,7 +74,7 @@ const styles = StyleSheet.create({
   panel: {
     alignSelf: 'center',
     padding: PANEL_PADDING,
-    borderRadius: 24,
+    borderRadius: 26,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.edge,

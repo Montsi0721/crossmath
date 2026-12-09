@@ -10,7 +10,7 @@ board costs a mistake; three mistakes and the level restarts.
 
 ```bash
 npm install
-npx expo install @react-native-async-storage/async-storage react-native-safe-area-context react-native-svg expo-linear-gradient
+npx expo install @react-native-async-storage/async-storage react-native-safe-area-context react-native-svg
 npx expo start
 ```
 
@@ -36,7 +36,7 @@ src/engine/        pure TypeScript, no React — easy to test
 src/components/    Board, Cell, Tray, Icon, IconButton, Sheets (levels, settings, result)
 src/screens/       GameScreen (top bar, timer, board, tray, submit bar)
 src/storage.ts     saves progress and settings with AsyncStorage
-src/theme.ts       black, gold and crimson palette
+src/theme.ts       charcoal, ivory and champagne palette
 ```
 
 **Level generation.** Start with one equation, then repeatedly attach a new equation that crosses an

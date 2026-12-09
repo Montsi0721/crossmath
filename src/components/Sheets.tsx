@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { difficultyOf } from '../engine';
@@ -8,33 +7,34 @@ import { IconButton } from './IconButton';
 
 /* ---------- shared pieces ---------- */
 
+/** The one filled button in the game: flat champagne with a hairline of depth. */
 export function PrimaryButton({
   label,
   onPress,
-  tone = 'gold',
   icon,
+  quiet = false,
 }: {
   label: string;
   onPress: () => void;
-  tone?: 'gold' | 'crimson';
   icon?: 'check';
+  /** Outline style, for when the action isn't ready yet. */
+  quiet?: boolean;
 }) {
-  const gradient =
-    tone === 'gold'
-      ? ([colors.goldTop, colors.gold, colors.goldBottom] as const)
-      : ([colors.crimsonTop, colors.crimson, colors.crimsonBottom] as const);
-  const textColor = tone === 'gold' ? colors.onGold : colors.ink;
+  const scale = useRef(new Animated.Value(1)).current;
+  const press = (to: number) => Animated.spring(scale, { toValue: to, friction: 7, tension: 260, useNativeDriver: true }).start();
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.primaryWrap, pressed && { transform: [{ scale: 0.98 }] }]}
-    >
-      <LinearGradient colors={gradient} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.primary}>
-        {icon && <Icon name={icon} size={22} color={textColor} strokeWidth={2.6} />}
-        <Text style={[styles.primaryText, { color: textColor }]}>{label}</Text>
-      </LinearGradient>
-    </Pressable>
+    <Animated.View style={[styles.primaryWrap, { transform: [{ scale }] }]}>
+      <Pressable
+        onPress={onPress}
+        onPressIn={() => press(0.97)}
+        onPressOut={() => press(1)}
+        accessibilityRole="button"
+        style={[styles.primary, quiet && styles.primaryQuiet]}
+      >
+        {icon && <Icon name={icon} size={20} color={quiet ? colors.champagne : colors.onChampagne} strokeWidth={2.4} />}
+        <Text style={[styles.primaryText, quiet && { color: colors.champagne }]}>{label}</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -56,7 +56,7 @@ function SheetFrame({
         <View style={styles.sheet}>
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle}>{title}</Text>
-            <IconButton icon="close" label="Close" onPress={onClose} size={40} tint={colors.inkSoft} />
+            <IconButton icon="close" label="Close" onPress={onClose} size={40} />
           </View>
           {children}
         </View>
@@ -100,9 +100,9 @@ export function LevelSheet({
               style={[styles.levelTile, done && styles.levelDone, isCurrent && styles.levelCurrent]}
             >
               {open ? (
-                <Text style={[styles.levelNum, done && { color: colors.gold }]}>{n}</Text>
+                <Text style={[styles.levelNum, done && { color: colors.champagne }]}>{n}</Text>
               ) : (
-                <Icon name="lock" size={16} color={colors.inkFaint} />
+                <Icon name="lock" size={15} color={colors.ivoryFaint} strokeWidth={1.8} />
               )}
             </Pressable>
           );
@@ -118,12 +118,14 @@ export function SettingsSheet({
   visible,
   vibration,
   onVibration,
+  onRestart,
   onReset,
   onClose,
 }: {
   visible: boolean;
   vibration: boolean;
   onVibration: (v: boolean) => void;
+  onRestart: () => void;
   onReset: () => void;
   onClose: () => void;
 }) {
@@ -133,13 +135,17 @@ export function SettingsSheet({
   }, [visible]);
   return (
     <SheetFrame visible={visible} title="Settings" onClose={onClose}>
+      <Pressable style={styles.row} onPress={onRestart} accessibilityRole="button">
+        <Text style={styles.rowLabel}>Restart level</Text>
+        <Icon name="restart" size={18} color={colors.ivorySoft} strokeWidth={1.8} />
+      </Pressable>
       <View style={styles.row}>
         <Text style={styles.rowLabel}>Vibration</Text>
         <Switch
           value={vibration}
           onValueChange={onVibration}
-          trackColor={{ false: colors.edge, true: colors.goldBottom }}
-          thumbColor={vibration ? colors.goldTop : colors.inkSoft}
+          trackColor={{ false: colors.edge, true: colors.champagneBottom }}
+          thumbColor={vibration ? colors.champagneTop : colors.ivorySoft}
         />
       </View>
       <Pressable
@@ -152,7 +158,7 @@ export function SettingsSheet({
         }}
         accessibilityRole="button"
       >
-        <Text style={[styles.rowLabel, confirm && { color: colors.crimsonTop }]}>
+        <Text style={[styles.rowLabel, confirm && { color: colors.rose }]}>
           {confirm ? 'Tap again to erase your progress' : 'Reset progress'}
         </Text>
       </Pressable>
@@ -183,25 +189,23 @@ export function ResultOverlay({
 }) {
   const enter = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.spring(enter, { toValue: 1, friction: 8, tension: 90, useNativeDriver: true }).start();
+    Animated.spring(enter, { toValue: 1, friction: 9, tension: 80, useNativeDriver: true }).start();
   }, [enter]);
   return (
-    <View style={styles.resultScrim}>
+    <Animated.View style={[styles.resultScrim, { opacity: enter }]}>
       <Animated.View
         style={[
           styles.resultCard,
-          {
-            opacity: enter,
-            transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [32, 0] }) }],
-          },
+          { transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] },
         ]}
       >
         {kind === 'won' ? (
           <>
-            <Text style={styles.stars} accessibilityLabel={`${stars} of 3`}>
-              <Text style={{ color: colors.gold }}>{'◆ '.repeat(stars).trim()}</Text>
-              {stars < 3 && <Text style={{ color: colors.edge }}>{' ' + '◆ '.repeat(3 - stars).trim()}</Text>}
-            </Text>
+            <View style={styles.stars} accessibilityLabel={`${stars} of 3`}>
+              {[0, 1, 2].map((i) => (
+                <View key={i} style={[styles.star, i < stars ? styles.starOn : styles.starOff]} />
+              ))}
+            </View>
             <Text style={styles.resultTitle}>Level {level} cleared</Text>
             <Text style={styles.resultBody}>
               {time}
@@ -215,25 +219,36 @@ export function ResultOverlay({
           <>
             <Text style={styles.resultTitle}>Out of mistakes</Text>
             <Text style={styles.resultBody}>Three wrong submissions. The board starts fresh.</Text>
-            <PrimaryButton label="Try again" onPress={onRetry} tone="crimson" />
+            <PrimaryButton label="Try again" onPress={onRetry} />
           </>
         )}
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   primaryWrap: { alignSelf: 'stretch' },
   primary: {
-    height: 56,
-    borderRadius: 18,
+    height: 54,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: 8,
+    backgroundColor: colors.champagne,
+    borderWidth: 1,
+    borderColor: colors.champagneTop,
+    borderBottomColor: colors.champagneBottom,
+    borderBottomWidth: 3,
   },
-  primaryText: { fontSize: 18, fontWeight: '800', letterSpacing: 0.3 },
+  primaryQuiet: {
+    backgroundColor: 'transparent',
+    borderColor: colors.champagneDim,
+    borderBottomColor: colors.champagneDim,
+    borderBottomWidth: 1,
+  },
+  primaryText: { fontSize: 17, fontWeight: '700', color: colors.onChampagne, letterSpacing: 0.2 },
 
   sheetScrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   sheet: {
@@ -246,23 +261,23 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 34,
   },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  sheetTitle: { fontSize: 26, color: colors.ink, fontFamily: fonts.display },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  sheetTitle: { fontSize: 26, color: colors.ivory, fontFamily: fonts.display },
 
   levelGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: 4 },
   levelTile: {
     width: 58,
     height: 58,
     borderRadius: 16,
-    backgroundColor: colors.surfaceRaised,
+    backgroundColor: colors.tile,
     borderWidth: 1,
-    borderColor: colors.edge,
+    borderColor: colors.tileEdge,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  levelDone: { borderColor: colors.goldEdge },
-  levelCurrent: { borderColor: colors.gold, borderWidth: 2 },
-  levelNum: { fontSize: 20, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
+  levelDone: { borderColor: colors.champagneDim },
+  levelCurrent: { borderColor: colors.champagne, borderWidth: 2 },
+  levelNum: { fontSize: 19, fontWeight: '700', color: colors.ivory, fontVariant: ['tabular-nums'] },
 
   row: {
     flexDirection: 'row',
@@ -272,7 +287,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.edgeSoft,
   },
-  rowLabel: { fontSize: 17, color: colors.ink },
+  rowLabel: { fontSize: 17, color: colors.ivory },
 
   resultScrim: {
     position: 'absolute',
@@ -287,16 +302,19 @@ const styles = StyleSheet.create({
   },
   resultCard: {
     width: '100%',
-    maxWidth: 350,
+    maxWidth: 340,
     backgroundColor: colors.surface,
     borderRadius: 28,
     borderWidth: 1,
     borderColor: colors.edge,
-    paddingVertical: 32,
+    paddingVertical: 30,
     paddingHorizontal: 24,
     alignItems: 'center',
   },
-  stars: { fontSize: 22, letterSpacing: 4, marginBottom: 14 },
-  resultTitle: { fontSize: 30, color: colors.ink, fontFamily: fonts.display, textAlign: 'center' },
-  resultBody: { fontSize: 15, color: colors.inkSoft, marginTop: 10, marginBottom: 26, textAlign: 'center', lineHeight: 22 },
+  stars: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  star: { width: 12, height: 12, borderRadius: 3, transform: [{ rotate: '45deg' }] },
+  starOn: { backgroundColor: colors.champagne },
+  starOff: { backgroundColor: colors.edge },
+  resultTitle: { fontSize: 29, color: colors.ivory, fontFamily: fonts.display, textAlign: 'center' },
+  resultBody: { fontSize: 14, color: colors.ivorySoft, marginTop: 10, marginBottom: 24, textAlign: 'center', lineHeight: 22 },
 });

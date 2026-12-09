@@ -12,7 +12,8 @@ export type IconName =
   | 'pause'
   | 'clock'
   | 'close'
-  | 'lock';
+  | 'lock'
+  | 'grid';
 
 const PATHS: Record<IconName, string[]> = {
   back: ['M19 12H5', 'M12 19l-7-7 7-7'],
@@ -36,6 +37,7 @@ const PATHS: Record<IconName, string[]> = {
   clock: ['M12 7v5l3 2'],
   close: ['M18 6L6 18', 'M6 6l12 12'],
   lock: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
+  grid: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
 };
 
 interface Props {
