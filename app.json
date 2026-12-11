@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "CrossMath",
-    "slug": "crossmath",
+    "name": "DigitLogic",
+    "slug": "digitLogic",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,7 +22,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.montsi.crossmath",
+      "package": "com.montsi.digitLogic",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0D0D0E",
