@@ -10,7 +10,7 @@ board costs a mistake; three mistakes and the level restarts.
 
 ```bash
 npm install
-npx expo install @react-native-async-storage/async-storage react-native-safe-area-context react-native-svg
+npx expo install @react-native-async-storage/async-storage react-native-safe-area-context react-native-svg expo-linear-gradient expo-splash-screen
 npx expo start
 ```
 
@@ -46,6 +46,20 @@ exactly one solution remains.
 
 **Tuning difficulty.** Edit `levelConfig` in `src/engine/levels.ts`: number of equations, operators
 per level, largest number, and the fraction of cells to hide.
+
+## Release (Android)
+
+```bash
+npm install --global eas-cli
+eas login
+eas init                                          # links the project to your Expo account
+eas build --platform android --profile preview    # installable .apk for testing on your phone
+eas build --platform android --profile production # .aab for Google Play
+eas submit --platform android                     # uploads to the Play internal testing track
+```
+
+The Android package name is set in `app.json` (`android.package`). It can't be changed after the
+first upload to Google Play, so settle on it before your first production build.
 
 ## Ideas for next steps
 

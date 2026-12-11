@@ -1,6 +1,7 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors } from '../theme';
+import { colors, gradients } from '../theme';
 
 export type CellVisual =
   | { kind: 'empty' }
@@ -75,13 +76,13 @@ function CellImpl({ size, visual, flashKey, celebrateKey, celebrateDelay, onPres
     ]).start();
   }, [celebrateKey, celebrateDelay, bump]);
 
-  const box = { width: size, height: size, margin: 1 };
+  const box = { width: size, height: size, margin: 2 };
   if (visual.kind === 'empty') return <View style={box} />;
 
   if (visual.kind === 'op') {
     return (
       <View style={[box, styles.center]}>
-        <Text style={[styles.glyph, { fontSize: Math.round(size * 0.52) }]} allowFontScaling={false}>
+        <Text style={[styles.glyph, { fontSize: Math.round(size * 0.5) }]} allowFontScaling={false}>
           {DISPLAY[visual.text] ?? visual.text}
         </Text>
       </View>
@@ -89,12 +90,13 @@ function CellImpl({ size, visual, flashKey, celebrateKey, celebrateDelay, onPres
   }
 
   const fontSize = Math.round(size * 0.44);
-  const radius = Math.round(size * 0.22);
+  const radius = Math.round(size * 0.24);
   const isGiven = visual.kind === 'given';
   const filled = isGiven || visual.text !== null;
   const selected = visual.kind === 'blank' && visual.selected;
   const locked = visual.kind === 'blank' && visual.locked;
   const label = isGiven ? visual.text : visual.text ?? '';
+  const fill = isGiven ? gradients.tile : gradients.champagne;
 
   const scale = Animated.add(pop, bump.interpolate({ inputRange: [0, 1], outputRange: [0, 0.12] }));
 
@@ -103,10 +105,31 @@ function CellImpl({ size, visual, flashKey, celebrateKey, celebrateDelay, onPres
       style={[
         box,
         { borderRadius: radius, transform: [{ translateX: Animated.multiply(shake, size * 0.08) }, { scale }] },
-        isGiven ? styles.given : filled ? styles.placed : styles.slot,
+        filled ? [styles.raised, { backgroundColor: isGiven ? colors.tile : colors.champagne }] : styles.slot,
         selected && styles.selected,
       ]}
     >
+      {filled && (
+        <>
+          <LinearGradient
+            colors={fill}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                borderRadius: radius,
+                borderWidth: 1,
+                borderColor: isGiven ? colors.tileEdge : 'rgba(255,255,255,0.35)',
+              },
+            ]}
+          />
+        </>
+      )}
       <Pressable
         disabled={!onPress}
         onPress={onPress}
@@ -129,11 +152,10 @@ function CellImpl({ size, visual, flashKey, celebrateKey, celebrateDelay, onPres
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            styles.placed,
             styles.ghost,
             {
-              margin: 0,
               borderRadius: radius,
+              backgroundColor: colors.champagne,
               opacity: exit,
               transform: [{ scale: exit.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }],
             },
@@ -162,21 +184,13 @@ const styles = StyleSheet.create({
   number: { fontWeight: '700', color: colors.ivory, fontVariant: ['tabular-nums'] },
   ghost: { alignItems: 'center', justifyContent: 'center' },
 
-  // Given: flat charcoal tile with a faint lip and a hairline of depth underneath.
-  given: {
-    backgroundColor: colors.tile,
-    borderWidth: 1,
-    borderColor: colors.tileEdge,
-    borderBottomColor: colors.tileBottom,
-    borderBottomWidth: 2,
-  },
-  // Placed: flat champagne tile.
-  placed: {
-    backgroundColor: colors.champagne,
-    borderWidth: 1,
-    borderColor: colors.champagneTop,
-    borderBottomColor: colors.champagneBottom,
-    borderBottomWidth: 2,
+  // Raised tile: soft drop shadow, gradient and rim added as children.
+  raised: {
+    shadowColor: '#000',
+    shadowOpacity: 0.55,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   // Empty: sunk into the board, dashed champagne outline.
   slot: {

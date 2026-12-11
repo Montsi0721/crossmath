@@ -1,7 +1,9 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { GameState, isUsed } from '../engine';
-import { colors } from '../theme';
+import { colors, gradients } from '../theme';
+import { Panel } from './Panel';
 
 interface Props {
   game: GameState;
@@ -25,6 +27,7 @@ function TrayTile({
   // A tile coming back from the board settles into its place.
   const enter = useRef(new Animated.Value(animateIn ? 0.8 : 1)).current;
   const lift = useRef(new Animated.Value(selected ? 1 : 0)).current;
+  const radius = Math.round(size * 0.26);
 
   useEffect(() => {
     if (animateIn) Animated.spring(enter, { toValue: 1, friction: 6, tension: 220, useNativeDriver: true }).start();
@@ -46,11 +49,28 @@ function TrayTile({
         accessibilityLabel={`Tile ${value}`}
         style={({ pressed }) => [
           styles.tile,
-          { minWidth: size, height: size, borderRadius: Math.round(size * 0.26) },
+          { minWidth: size, height: size, borderRadius: radius },
           selected && styles.selected,
-          pressed && { opacity: 0.8 },
+          pressed && { opacity: 0.85 },
         ]}
       >
+        <LinearGradient
+          colors={gradients.tile}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+        />
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: radius,
+              borderWidth: selected ? 1.5 : 1,
+              borderColor: selected ? colors.champagne : colors.tileEdge,
+            },
+          ]}
+        />
         <Text style={[styles.text, { fontSize: Math.round(size * 0.42) }]} allowFontScaling={false}>
           {value}
         </Text>
@@ -62,7 +82,7 @@ function TrayTile({
 export function Tray({ game, selectedId, onPress }: Props) {
   // Sorted once by value (ties by id) so tiles never jump around as they are used.
   const tiles = [...game.tray].sort((a, b) => a.value - b.value || a.id - b.id);
-  const size = tiles.length > 16 ? 40 : tiles.length > 10 ? 44 : 48;
+  const size = tiles.length > 16 ? 42 : tiles.length > 10 ? 46 : 50;
 
   // Skip the entrance animation for the first render of a level.
   const mounted = useRef(false);
@@ -71,7 +91,7 @@ export function Tray({ game, selectedId, onPress }: Props) {
   }, []);
 
   return (
-    <View style={styles.tray}>
+    <Panel radius={28} style={styles.panel}>
       {tiles.map((t) =>
         isUsed(game, t.id) ? (
           <View
@@ -89,29 +109,34 @@ export function Tray({ game, selectedId, onPress }: Props) {
           />
         ),
       )}
-    </View>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  tray: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  panel: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+    padding: 18,
+    marginHorizontal: 14,
+  },
   tile: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     backgroundColor: colors.tile,
-    borderWidth: 1,
-    borderColor: colors.tileEdge,
-    borderBottomColor: colors.tileBottom,
-    borderBottomWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   selected: {
-    borderColor: colors.champagne,
-    borderBottomColor: colors.champagne,
-    backgroundColor: colors.champagneWash,
     shadowColor: colors.champagne,
     shadowOpacity: 0.45,
-    shadowRadius: 8,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 2 },
   },
   slot: {

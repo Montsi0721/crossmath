@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GameState, isBlank, Pos } from '../engine';
-import { colors } from '../theme';
 import { Cell, CellVisual } from './Cell';
+import { Panel } from './Panel';
 
 export interface Flash {
   /** "r,c" keys of cells flagged wrong. */
@@ -19,18 +19,18 @@ interface Props {
   onCellPress: (r: number, c: number) => void;
 }
 
-const MAX_CELL = 52;
-const SCREEN_MARGIN = 10;
-const PANEL_PADDING = 8;
+const MAX_CELL = 56;
+export const SCREEN_MARGIN = 14;
+const PANEL_PADDING = 14;
 
 export function Board({ game, selectedCell, flash, celebrateKey, onCellPress }: Props) {
   const { width } = useWindowDimensions();
   const { puzzle, values, locked } = game;
   const usable = width - SCREEN_MARGIN * 2 - PANEL_PADDING * 2 - 2;
-  const size = Math.min(MAX_CELL, Math.floor(usable / puzzle.cols) - 2);
+  const size = Math.min(MAX_CELL, Math.floor(usable / puzzle.cols) - 4);
 
   return (
-    <View style={styles.panel}>
+    <Panel radius={30} style={styles.panel}>
       {puzzle.grid.map((row, r) => (
         <View key={r} style={styles.row}>
           {row.map((cell, c) => {
@@ -66,18 +66,15 @@ export function Board({ game, selectedCell, flash, celebrateKey, onCellPress }: 
           })}
         </View>
       ))}
-    </View>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
   panel: {
-    alignSelf: 'center',
+    marginHorizontal: SCREEN_MARGIN,
     padding: PANEL_PADDING,
-    borderRadius: 26,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.edge,
+    alignItems: 'center',
   },
   row: { flexDirection: 'row' },
 });

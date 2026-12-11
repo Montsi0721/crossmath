@@ -1,38 +1,46 @@
 import { Platform } from 'react-native';
 
 /**
- * Deep charcoal, warm ivory, muted champagne.
- * Champagne is reserved for what the player touches: the tiles they place, operators,
- * the selection, and the one primary action. Everything else stays in quiet greys.
+ * Near-black with soft raised surfaces, warm ivory type, muted champagne accents.
+ * Depth comes from a faint light rim on top and a soft dark shadow underneath.
  */
 export const colors = {
-  bg: '#1B1C1F',
-  surface: '#232428',
-  surfaceRaised: '#2C2E33',
-  edge: '#35373D',
-  edgeSoft: '#2B2D32',
-  well: '#151618',
+  bg: '#0D0D0E',
+  surface: '#151516',
+  surfaceRaised: '#1E1E21',
+  panelTop: '#1D1D1F',
+  panelBottom: '#121213',
+  edge: 'rgba(255,255,255,0.08)',
+  edgeSoft: 'rgba(255,255,255,0.05)',
+  well: '#09090A',
 
-  // Given tiles: flat raised charcoal.
-  tile: '#30323A',
-  tileEdge: '#40424B',
-  tileBottom: '#111214',
+  // Given tiles
+  tile: '#232326',
+  tileFillTop: '#2D2D32',
+  tileFillBottom: '#1C1C1F',
+  tileEdge: 'rgba(255,255,255,0.11)',
 
-  champagne: '#CDB88A',
-  champagneTop: '#E0D0AB',
-  champagneBottom: '#9C8858',
-  champagneDim: 'rgba(205,184,138,0.42)',
-  champagneWash: 'rgba(205,184,138,0.12)',
+  champagne: '#D8BF8A',
+  champagneTop: '#E9D8B0',
+  champagneBottom: '#B49C66',
+  champagneDim: 'rgba(216,191,138,0.55)',
+  champagneWash: 'rgba(216,191,138,0.10)',
 
-  ivory: '#F2ECDD',
-  ivorySoft: '#A9A497',
-  ivoryFaint: '#64625D',
-  onChampagne: '#201C12',
+  ivory: '#EEE8D9',
+  ivorySoft: '#A39E92',
+  ivoryFaint: '#66635C',
+  onChampagne: '#1E1A10',
 
   // Only for mistakes.
   rose: '#C9645E',
 
-  scrim: 'rgba(12,12,14,0.82)',
+  scrim: 'rgba(6,6,7,0.84)',
+};
+
+export const gradients = {
+  panel: [colors.panelTop, colors.panelBottom] as const,
+  tile: [colors.tileFillTop, colors.tileFillBottom] as const,
+  champagne: [colors.champagneTop, colors.champagne, colors.champagneBottom] as const,
 };
 
 export const fonts = {

@@ -4,6 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Board, Flash } from '../components/Board';
 import { Icon } from '../components/Icon';
 import { IconButton } from '../components/IconButton';
+import { Panel } from '../components/Panel';
 import { LevelSheet, PrimaryButton, ResultOverlay, SettingsSheet } from '../components/Sheets';
 import { Tray } from '../components/Tray';
 import {
@@ -232,7 +233,7 @@ export default function GameScreen() {
         <IconButton icon="sliders" label="Settings" onPress={() => setShowSettings(true)} />
       </View>
 
-      <View style={styles.stats}>
+      <Panel radius={26} lift="sm" style={styles.stats}>
         <View style={styles.statGroup} accessibilityLabel={`${game.mistakes} of ${game.maxMistakes} mistakes`}>
           <Text style={styles.statLabel}>Mistakes</Text>
           <View style={styles.pips}>
@@ -249,9 +250,9 @@ export default function GameScreen() {
           hitSlop={8}
         >
           <Text style={styles.timerText}>{formatTime(seconds)}</Text>
-          <Icon name={paused ? 'play' : 'pause'} size={13} color={colors.ivorySoft} strokeWidth={2} />
+          <Icon name={paused ? 'play' : 'pause'} size={14} color={colors.ivorySoft} strokeWidth={2} />
         </Pressable>
-      </View>
+      </Panel>
 
       <ScrollView
         style={styles.puzzleArea}
@@ -259,9 +260,7 @@ export default function GameScreen() {
         bounces={false}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View
-          style={{ transform: [{ translateX: Animated.multiply(boardShake, 6) }] }}
-        >
+        <Animated.View style={{ transform: [{ translateX: Animated.multiply(boardShake, 6) }] }}>
           <Board
             game={game}
             selectedCell={selectedCell}
@@ -271,8 +270,10 @@ export default function GameScreen() {
           />
           {paused && (
             <Pressable style={styles.pauseCover} onPress={() => setPaused(false)} accessibilityLabel="Resume">
-              <Icon name="play" size={30} color={colors.champagne} />
-              <Text style={styles.pauseText}>Paused</Text>
+              <Panel radius={30} style={styles.pausePanel}>
+                <Icon name="play" size={30} color={colors.champagne} />
+                <Text style={styles.pauseText}>Paused</Text>
+              </Panel>
             </Pressable>
           )}
         </Animated.View>
@@ -281,23 +282,23 @@ export default function GameScreen() {
         </Text>
       </ScrollView>
 
-      <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
-        <Tray game={game} selectedId={selectedTile} onPress={onTilePress} />
-        <View style={styles.actions}>
-          <Pressable
-            onPress={onClear}
-            accessibilityRole="button"
-            accessibilityLabel="Clear board"
-            style={({ pressed }) => [styles.clear, pressed && { backgroundColor: colors.champagneWash }]}
-          >
-            <Icon name="trash" size={19} color={colors.ivorySoft} strokeWidth={1.8} />
-            <Text style={styles.clearText}>Clear</Text>
-          </Pressable>
-          <View style={styles.submit}>
-            <PrimaryButton label="Submit" icon="check" quiet={!full} onPress={onSubmit} />
-          </View>
+      <Tray game={game} selectedId={selectedTile} onPress={onTilePress} />
+
+      <Panel radius={34} style={[styles.actionBar, { marginBottom: Math.max(insets.bottom, 10) + 6 }]}>
+        <Pressable
+          onPress={onClear}
+          accessibilityRole="button"
+          accessibilityLabel="Clear board"
+          style={({ pressed }) => [styles.clear, pressed && { opacity: 0.6 }]}
+        >
+          <Icon name="trash" size={21} color={colors.ivorySoft} strokeWidth={1.8} />
+          <Text style={styles.clearText}>Clear</Text>
+        </Pressable>
+        <View style={styles.divider} />
+        <View style={styles.submit}>
+          <PrimaryButton label="Submit" icon="check" quiet={!full} onPress={onSubmit} />
         </View>
-      </View>
+      </Panel>
 
       {game.status !== 'playing' && resultReady && (
         <ResultOverlay
@@ -345,45 +346,36 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    paddingHorizontal: 10,
-    paddingTop: 6,
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingTop: 8,
   },
-  title: { flex: 1, marginLeft: 6 },
-  titleText: { fontSize: 22, color: colors.ivory, fontFamily: fonts.display, lineHeight: 26 },
-  titleSub: { fontSize: 12, color: colors.champagne, fontWeight: '600', marginTop: 1 },
+  title: { flex: 1 },
+  titleText: { fontSize: 26, color: colors.ivory, fontFamily: fonts.display, lineHeight: 30 },
+  titleSub: { fontSize: 14, color: colors.champagne, fontWeight: '600', marginTop: 1 },
 
   stats: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginHorizontal: 18,
-    marginTop: 8,
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.edgeSoft,
+    marginHorizontal: 14,
+    marginTop: 16,
+    height: 48,
+    paddingHorizontal: 22,
   },
-  statGroup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  statLabel: { fontSize: 13, color: colors.ivorySoft },
-  pips: { flexDirection: 'row', gap: 6 },
-  pip: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: colors.ivoryFaint },
+  statGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  statLabel: { fontSize: 15, color: colors.ivorySoft },
+  pips: { flexDirection: 'row', gap: 10 },
+  pip: { width: 13, height: 13, borderRadius: 7, borderWidth: 1.5, borderColor: colors.ivoryFaint },
   pipUsed: { backgroundColor: colors.rose, borderColor: colors.rose },
-  timerText: { fontSize: 14, color: colors.ivory, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  timerText: { fontSize: 16, color: colors.ivory, fontWeight: '600', fontVariant: ['tabular-nums'] },
 
   puzzleArea: { flex: 1 },
   puzzleContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: 14 },
-  pauseCover: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignSelf: 'center',
-    borderRadius: 26,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.edge,
+  pauseCover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  pausePanel: {
+    flex: 1,
+    marginHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
@@ -398,26 +390,22 @@ const styles = StyleSheet.create({
     minHeight: 18,
   },
 
-  dock: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: colors.edge,
-    paddingTop: 18,
-    paddingHorizontal: 16,
-    gap: 16,
-  },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  clear: {
-    height: 54,
-    paddingHorizontal: 18,
-    borderRadius: 16,
+  actionBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginHorizontal: 14,
+    marginTop: 14,
+    padding: 10,
   },
-  clearText: { fontSize: 16, color: colors.ivorySoft, fontWeight: '600' },
+  clear: {
+    height: 52,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  clearText: { fontSize: 17, color: colors.ivorySoft, fontWeight: '600' },
+  divider: { width: 1, height: 30, backgroundColor: colors.edge },
   submit: { flex: 1 },
 });

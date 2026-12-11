@@ -1,13 +1,17 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { difficultyOf } from '../engine';
-import { colors, fonts } from '../theme';
+import { colors, fonts, gradients } from '../theme';
 import { Icon } from './Icon';
 import { IconButton } from './IconButton';
 
 /* ---------- shared pieces ---------- */
 
-/** The one filled button in the game: flat champagne with a hairline of depth. */
+/**
+ * The one primary action. Outlined champagne while it isn't ready,
+ * solid champagne once it is.
+ */
 export function PrimaryButton({
   label,
   onPress,
@@ -22,6 +26,7 @@ export function PrimaryButton({
 }) {
   const scale = useRef(new Animated.Value(1)).current;
   const press = (to: number) => Animated.spring(scale, { toValue: to, friction: 7, tension: 260, useNativeDriver: true }).start();
+  const ink = quiet ? colors.champagne : colors.onChampagne;
   return (
     <Animated.View style={[styles.primaryWrap, { transform: [{ scale }] }]}>
       <Pressable
@@ -29,10 +34,18 @@ export function PrimaryButton({
         onPressIn={() => press(0.97)}
         onPressOut={() => press(1)}
         accessibilityRole="button"
-        style={[styles.primary, quiet && styles.primaryQuiet]}
+        style={[styles.primary, quiet ? styles.primaryQuiet : styles.primaryFilled]}
       >
-        {icon && <Icon name={icon} size={20} color={quiet ? colors.champagne : colors.onChampagne} strokeWidth={2.4} />}
-        <Text style={[styles.primaryText, quiet && { color: colors.champagne }]}>{label}</Text>
+        {!quiet && (
+          <LinearGradient
+            colors={gradients.champagne}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={[StyleSheet.absoluteFill, { borderRadius: 26 }]}
+          />
+        )}
+        {icon && <Icon name={icon} size={21} color={ink} strokeWidth={2.4} />}
+        <Text style={[styles.primaryText, { color: ink }]}>{label}</Text>
       </Pressable>
     </Animated.View>
   );
@@ -230,25 +243,27 @@ export function ResultOverlay({
 const styles = StyleSheet.create({
   primaryWrap: { alignSelf: 'stretch' },
   primary: {
-    height: 54,
-    borderRadius: 16,
+    height: 52,
+    borderRadius: 26,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
+  },
+  primaryFilled: {
     backgroundColor: colors.champagne,
-    borderWidth: 1,
-    borderColor: colors.champagneTop,
-    borderBottomColor: colors.champagneBottom,
-    borderBottomWidth: 3,
+    shadowColor: colors.champagne,
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
   },
   primaryQuiet: {
-    backgroundColor: 'transparent',
+    borderWidth: 1.5,
     borderColor: colors.champagneDim,
-    borderBottomColor: colors.champagneDim,
-    borderBottomWidth: 1,
+    backgroundColor: 'rgba(216,191,138,0.04)',
   },
-  primaryText: { fontSize: 17, fontWeight: '700', color: colors.onChampagne, letterSpacing: 0.2 },
+  primaryText: { fontSize: 17, fontWeight: '700', letterSpacing: 0.2 },
 
   sheetScrim: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
   sheet: {
